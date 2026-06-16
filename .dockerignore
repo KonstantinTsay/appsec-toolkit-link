@@ -1,0 +1,13 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.git/
+.gitignore
+results/*
+!results/.gitkeep
+uploads/*
+!uploads/.gitkeep
+*.db
+.DS_Store
+README.md

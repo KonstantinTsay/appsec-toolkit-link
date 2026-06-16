@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Runtime data (keep dirs via .gitkeep)
+results/*
+!results/.gitkeep
+uploads/*
+!uploads/.gitkeep
+*.db
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store

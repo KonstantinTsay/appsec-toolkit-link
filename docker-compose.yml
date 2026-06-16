@@ -1,0 +1,17 @@
+services:
+  appsec-toolkit:
+    build: .
+    container_name: appsec-toolkit
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./results:/app/results
+      - ./uploads:/app/uploads
+    environment:
+      # Empty = no host restriction (scan any site). Set a comma-separated list
+      # (e.g. "example.com,api.example.com") to restrict scope for an engagement.
+      ALLOWED_DOMAINS: ""
+      # Set "true" only when intentionally scanning internal/private ranges.
+      ALLOW_PRIVATE: "false"
+      MAX_GLOBAL_PAGES: "5000"
+    restart: unless-stopped

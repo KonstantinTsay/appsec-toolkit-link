@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AppSec Web Toolkit</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#0d1117; --panel:#161b22; --line:#21262d; --muted:#8b949e; --accent:#3fb950;
+      --crit:#ff7b72; --high:#ffa657; --med:#e3b341; --low:#58a6ff;
+    }
+    body{background:var(--bg);color:#e6edf3;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+    .brand{font-weight:700;letter-spacing:-.01em}
+    .brand .dot{color:var(--accent)}
+    .card{background:var(--panel);border:1px solid var(--line)}
+    .form-label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+    .form-control,.form-select{background:#0d1117;border-color:var(--line);color:#e6edf3}
+    .form-control:focus,.form-select:focus{background:#0d1117;color:#e6edf3;border-color:var(--accent);box-shadow:none}
+    .module-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+    .module-tile{border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer;display:flex;gap:10px;align-items:center}
+    .module-tile:hover{border-color:var(--accent)}
+    .module-tile input{margin:0}
+    .module-tile .k{font-size:11px;color:var(--muted)}
+    .badge-kind{font-size:10px;border:1px solid var(--line);border-radius:4px;padding:1px 6px;color:var(--muted)}
+    .env-banner{font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:8px;padding:8px 12px}
+    .status-running{color:var(--med)} .status-done{color:var(--accent)} .status-error{color:var(--crit)}
+    .sev{display:inline-block;min-width:38px;text-align:center;border-radius:4px;font-size:11px;font-weight:600;padding:1px 4px;margin-right:3px}
+    table{font-size:13px}
+    code{color:#79c0ff}
+    .section-title{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin:0 0 8px}
+  </style>
+</head>
+<body>
+<nav class="border-bottom" style="border-color:var(--line)!important">
+  <div class="container py-3 d-flex align-items-center justify-content-between">
+    <span class="brand fs-5">appsec<span class="dot">.</span>toolkit</span>
+    <span class="mono small" style="color:var(--muted)">authorized audit only &middot; discovery / configuration review</span>
+  </div>
+</nav>
+
+<div class="container py-4">
+  <div class="env-banner mb-4">
+    <span class="mono">ALLOWED_DOMAINS:</span> {{ allowed_domains }}
+    &nbsp;|&nbsp; <span class="mono">ALLOW_PRIVATE:</span> {{ allow_private }}
+    &nbsp;— set <span class="mono">ALLOWED_DOMAINS</span> to restrict scope; loopback and
+    cloud-metadata (169.254.169.254) are always blocked.
+    <div class="mt-2">⚠ Only scan systems you own or are explicitly authorized to test.</div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left: scan form -->
+    <div class="col-lg-7">
+      <div class="card p-4 mb-4">
+        <p class="section-title">Target</p>
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label">target_url</label>
+            <input class="form-control mono" id="target_url" placeholder="https://example.com">
+          </div>
+          <div class="col-6 col-md-3"><label class="form-label">max_depth</label>
+            <input class="form-control" id="max_depth" type="number" value="2" min="0" max="6"></div>
+          <div class="col-6 col-md-3"><label class="form-label">max_pages</label>
+            <input class="form-control" id="max_pages" type="number" value="200" min="1"></div>
+          <div class="col-6 col-md-3"><label class="form-label">timeout (s)</label>
+            <input class="form-control" id="timeout" type="number" value="15" min="1" step="1"></div>
+          <div class="col-6 col-md-3 d-flex align-items-end">
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="verify_ssl" checked>
+              <label class="form-check-label small" for="verify_ssl">verify_ssl</label></div>
+          </div>
+          <div class="col-12">
+            <label class="form-label">Authorization header (optional, "Name: value")</label>
+            <textarea class="form-control mono" id="auth_header" rows="1" placeholder="Authorization: Bearer ..."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="card p-4 mb-4">
+        <p class="section-title">Modules</p>
+        <div class="module-grid">
+          {% for mid, meta in modules %}
+          <label class="module-tile">
+            <input type="checkbox" class="module-cb" value="{{ mid }}">
+            <span><div>{{ meta.label }}</div><div class="k mono">{{ mid }} <span class="badge-kind">{{ meta.kind }}</span></div></span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="card p-4 mb-4">
+        <p class="section-title">Inputs for offline / token modules</p>
+        <div class="accordion accordion-flush" id="extra">
+          <div class="accordion-item bg-transparent">
+            <h2 class="accordion-header"><button class="accordion-button collapsed bg-transparent text-info" type="button" data-bs-toggle="collapse" data-bs-target="#c-jwt">JWT Analyzer — token</button></h2>
+            <div id="c-jwt" class="accordion-collapse collapse" data-bs-parent="#extra"><div class="accordion-body">
+              <textarea class="form-control mono" id="jwt_token" rows="2" placeholder="eyJ..."></textarea></div></div>
+          </div>
+          <div class="accordion-item bg-transparent">
+            <h2 class="accordion-header"><button class="accordion-button collapsed bg-transparent text-info" type="button" data-bs-toggle="collapse" data-bs-target="#c-df">Dockerfile Auditor — content</button></h2>
+            <div id="c-df" class="accordion-collapse collapse" data-bs-parent="#extra"><div class="accordion-body">
+              <textarea class="form-control mono" id="dockerfile_text" rows="5" placeholder="FROM python:3.12-slim ..."></textarea></div></div>
+          </div>
+          <div class="accordion-item bg-transparent">
+            <h2 class="accordion-header"><button class="accordion-button collapsed bg-transparent text-info" type="button" data-bs-toggle="collapse" data-bs-target="#c-ci">GitLab CI Auditor — .gitlab-ci.yml</button></h2>
+            <div id="c-ci" class="accordion-collapse collapse" data-bs-parent="#extra"><div class="accordion-body">
+              <textarea class="form-control mono" id="gitlab_ci_text" rows="5" placeholder="stages: [...]"></textarea></div></div>
+          </div>
+          <div class="accordion-item bg-transparent">
+            <h2 class="accordion-header"><button class="accordion-button collapsed bg-transparent text-info" type="button" data-bs-toggle="collapse" data-bs-target="#c-k8s">Kubernetes Manifest Auditor — YAML</button></h2>
+            <div id="c-k8s" class="accordion-collapse collapse" data-bs-parent="#extra"><div class="accordion-body">
+              <textarea class="form-control mono" id="k8s_text" rows="5" placeholder="apiVersion: apps/v1 ..."></textarea></div></div>
+          </div>
+          <div class="accordion-item bg-transparent">
+            <h2 class="accordion-header"><button class="accordion-button collapsed bg-transparent text-info" type="button" data-bs-toggle="collapse" data-bs-target="#c-find">Findings Generator — Burp / ZAP / Nuclei</button></h2>
+            <div id="c-find" class="accordion-collapse collapse" data-bs-parent="#extra"><div class="accordion-body">
+              <select class="form-select mb-2" id="findings_format">
+                <option value="nuclei">Nuclei (JSONL)</option><option value="zap">ZAP (JSON/XML)</option><option value="burp">Burp (XML)</option></select>
+              <textarea class="form-control mono" id="findings_text" rows="5"></textarea></div></div>
+          </div>
+          <div class="accordion-item bg-transparent">
+            <h2 class="accordion-header"><button class="accordion-button collapsed bg-transparent text-info" type="button" data-bs-toggle="collapse" data-bs-target="#c-gl">GitLab token / project (Exposure + Project Auditor)</button></h2>
+            <div id="c-gl" class="accordion-collapse collapse" data-bs-parent="#extra"><div class="accordion-body row g-2">
+              <div class="col-12"><label class="form-label">private_token</label><input class="form-control mono" id="token" placeholder="glpat-..."></div>
+              <div class="col-6"><label class="form-label">project_id</label><input class="form-control mono" id="project_id"></div>
+              <div class="col-6"><label class="form-label">branch</label><input class="form-control mono" id="branch" placeholder="main"></div>
+            </div></div>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn btn-success px-4 fw-semibold" id="startBtn" onclick="startScan()">Start scan</button>
+      <span id="msg" class="ms-3 small"></span>
+    </div>
+
+    <!-- Right: runs -->
+    <div class="col-lg-5">
+      <div class="card p-4">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <p class="section-title m-0">Recent runs</p>
+          <button class="btn btn-sm btn-outline-secondary" onclick="loadRuns()">Refresh</button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle">
+            <thead><tr><th>scan_id</th><th>target</th><th>status</th><th>severity</th><th></th></tr></thead>
+            <tbody id="runsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const SEV = {critical:'#ff7b72',high:'#ffa657',medium:'#e3b341',low:'#58a6ff',info:'#8b949e'};
+
+function val(id){ return document.getElementById(id).value; }
+
+async function startScan(){
+  const mods = [...document.querySelectorAll('.module-cb:checked')].map(c=>c.value);
+  const msg = document.getElementById('msg');
+  if(!mods.length){ msg.textContent='Select at least one module.'; msg.style.color='#ff7b72'; return; }
+  const fd = new FormData();
+  fd.append('target_url', val('target_url'));
+  fd.append('max_depth', val('max_depth'));
+  fd.append('max_pages', val('max_pages'));
+  fd.append('timeout', val('timeout'));
+  fd.append('verify_ssl', document.getElementById('verify_ssl').checked ? 'on' : 'off');
+  fd.append('auth_header', val('auth_header'));
+  fd.append('token', val('token'));
+  fd.append('project_id', val('project_id'));
+  fd.append('branch', val('branch'));
+  fd.append('jwt_token', val('jwt_token'));
+  fd.append('dockerfile_text', val('dockerfile_text'));
+  fd.append('gitlab_ci_text', val('gitlab_ci_text'));
+  fd.append('k8s_text', val('k8s_text'));
+  fd.append('findings_text', val('findings_text'));
+  fd.append('findings_format', val('findings_format'));
+  mods.forEach(m=>fd.append('module_'+m,'on'));
+
+  document.getElementById('startBtn').disabled = true;
+  const r = await fetch('/scan',{method:'POST',body:fd});
+  const data = await r.json();
+  document.getElementById('startBtn').disabled = false;
+  if(!r.ok){ msg.textContent = data.error; msg.style.color='#ff7b72'; return; }
+  msg.textContent = 'Started '+data.scan_id; msg.style.color='#3fb950';
+  loadRuns();
+}
+
+function sevHtml(counts){
+  if(!counts) return '';
+  let c; try{ c = JSON.parse(counts); }catch(e){ return ''; }
+  return Object.entries(SEV).map(([k,col])=>{
+    const n = c[k]||0; if(!n) return '';
+    return `<span class="sev" style="color:${col};border:1px solid ${col}">${k[0].toUpperCase()}${n}</span>`;
+  }).join('');
+}
+
+async function loadRuns(){
+  const r = await fetch('/runs'); const rows = await r.json();
+  document.getElementById('runsBody').innerHTML = rows.map(x=>`
+    <tr>
+      <td class="mono small">${x.scan_id}</td>
+      <td class="small text-truncate" style="max-width:140px">${x.target||''}</td>
+      <td class="status-${x.status} small">${x.status}</td>
+      <td>${sevHtml(x.severity_counts)}</td>
+      <td class="text-nowrap">
+        <a class="btn btn-sm btn-outline-info py-0 px-2" href="/report/${x.scan_id}" target="_blank">report</a>
+        <a class="btn btn-sm btn-outline-secondary py-0 px-2" href="/download/${x.scan_id}">zip</a>
+      </td>
+    </tr>`).join('') || '<tr><td colspan="5" class="text-muted small">No runs yet.</td></tr>';
+}
+
+loadRuns();
+setInterval(loadRuns, 4000);
+</script>
+</body>
+</html>
